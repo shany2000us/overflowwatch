@@ -292,6 +292,31 @@ footer{padding:20px 0;font-size:13px}
 </style>
 <style>
 #lab{padding:40px 0;border-top:1px solid var(--line)}
+#lab .tip{display:inline-grid;flex:none;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:700 11px/1 Georgia,serif;font-style:italic;color:var(--mute);cursor:help;vertical-align:middle;margin-inline-start:4px;user-select:none}
+#lab .tip:hover,#lab .tip:focus-visible,#lab .tip[aria-expanded=true]{color:var(--sea);border-color:var(--sea);outline:none;background:var(--sea2)}
+#tipBox{position:fixed;z-index:10001;max-width:min(280px,86vw);background:var(--ink);color:var(--bg);font:500 14px/1.45 "Public Sans",system-ui,sans-serif;padding:10px 12px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#tipBox[hidden]{display:none}
+.trend{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);position:relative}
+.trend h3{font-size:17px}
+.tchart{position:relative}.tchart svg{display:block;width:100%;height:150px;overflow:visible}
+.tchart+.tchart svg{height:110px}
+.trend text{font:12px "Public Sans",system-ui,sans-serif;fill:var(--mute)}
+.ttip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 9px;border-radius:8px;white-space:nowrap;z-index:5}
+#lab th .tip{width:15px;height:15px;font-size:10px;margin-inline-start:2px}
+@media(max-width:520px){#lab .mt th,#lab .mt td{padding-inline:4px}}
+#lab .seg{position:relative;display:grid;grid-template-columns:repeat(5,1fr);direction:ltr;background:var(--sea2);border:1px solid var(--line);border-radius:999px;padding:3px;margin:10px 0 8px}
+#lab .seg button{position:relative;z-index:1;background:none;color:var(--ink);border:0;border-radius:999px;min-height:38px;padding:4px 2px;font-size:14px;font-weight:600;justify-content:center;white-space:nowrap;transition:color .3s ease}
+#lab .seg button[aria-pressed=true]{color:#fff}
+#lab .seg .sm{display:none}@media(max-width:480px){#lab .seg .lg{display:none}#lab .seg .sm{display:inline}#lab .seg button{font-size:13.5px}}
+#lab .seg button:not([aria-pressed=true]):hover{color:var(--sea)}
+#lab .seg .pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/5);border-radius:999px;background:var(--sea);box-shadow:0 2px 8px rgba(15,76,92,.3);transition:transform .38s cubic-bezier(.3,.7,.2,1)}
+:root{--trline:light-dark(#0f4c5c,#5fc3d6)}
+.trdraw{stroke-dasharray:1;animation:trdraw .7s ease-out}
+@keyframes trdraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.trgrow{transform-box:fill-box;transform-origin:bottom;animation:trgrow .5s ease-out}
+@keyframes trgrow{from{transform:scaleY(0);opacity:.3}to{transform:scaleY(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#lab .seg .pill,#lab .seg button{transition:none}.trdraw,.trgrow{animation:none}}
+.pinline{background:var(--sea2);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
 #lab .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;margin-top:16px}
 @media(max-width:900px){#lab .cols{grid-template-columns:minmax(0,1fr)}}
 .prog{height:12px;background:var(--sea2);border-radius:6px;overflow:hidden;margin:10px 0 4px}
@@ -324,6 +349,15 @@ footer{padding:20px 0;font-size:13px}
         <div class="prog" aria-hidden="true"><i id="labBar"></i></div>
         <div id="labLog" aria-live="polite">Already trained on real data and built in (see the model card). Retraining takes about a minute and downloads about 20 MB.</div>
         <p class="small muted">To ship the trained model with your app, click Copy trained model and paste it into the line <code>const BAKED_MODEL = null;</code> near the bottom of index.html.</p>
+        <div class="trend" id="trend">
+          <h3>Risk over time near you <span class="tip" tabindex="0" role="button" aria-label="About this chart" data-tip="For the outfall nearest your pin: the top chart is the AI's predicted chance that the water is unsafe, hour by hour. The bottom chart is the actual hourly rain (and the forecast after now). Both use live Open-Meteo data, so they update when you move the pin.">i</span></h3>
+          <div class="seg" id="trSeg" role="group" aria-label="Time span"><span class="pill" aria-hidden="true"></span><button type="button" data-r="d" aria-pressed="true">Day</button><button type="button" data-r="w" aria-pressed="false">Week</button><button type="button" data-r="m" aria-pressed="false">Month</button><button type="button" data-r="s" aria-pressed="false" aria-label="6 months"><span class="lg">6 months</span><span class="sm" aria-hidden="true">6 mo</span></button><button type="button" data-r="y" aria-pressed="false">Year</button></div>
+          <p class="small muted" id="trendSub">Loading live rainfall…</p>
+          <div class="tchart"><svg id="trendRisk" role="img" aria-label="Predicted chance of unsafe water by hour"></svg></div>
+          <div class="tchart"><svg id="trendRain" role="img" aria-label="Rain per hour"></svg></div>
+          <div id="trendTip" class="ttip" hidden></div>
+          <p class="small muted" id="trendNote">Shaded area: forecast. Dashed lines: the AI warns above 16% and calls water likely unsafe above 50%. Rain is live from Open-Meteo; there is no public record of individual overflows to plot.</p>
+        </div>
       </div>
       <div class="mc" id="modelCard" aria-live="polite">
         <h3>Model card</h3>
@@ -490,20 +524,20 @@ async function loadOutfalls(){
 async function loadWeather(){
   try{
     const lat=WXPTS.map(p=>p[1]).join(','),lon=WXPTS.map(p=>p[2]).join(',');
-    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation&precipitation_unit=inch&past_days=3&forecast_days=2&timezone=America%2FNew_York`;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation&precipitation_unit=inch&past_days=10&forecast_days=2&timezone=America%2FNew_York`;
     const res=await fetch(url);if(!res.ok)throw 0;
     let data=await res.json();if(!Array.isArray(data))data=[data];
     const now=new Date(),pad=n=>String(n).padStart(2,'0');
     const key=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:00`;
     S.wx=data.map((d,i)=>{
       const t=d.hourly.time,p=d.hourly.precipitation.map(v=>v||0);
-      let k=t.indexOf(key);if(k<0)k=Math.min(p.length-1,72+now.getHours());
+      let k=t.indexOf(key);if(k<0)k=Math.min(p.length-1,240+now.getHours());
       const sum=(a,b)=>p.slice(Math.max(0,a),Math.max(0,b)).reduce((x,y)=>x+y,0);
       const past24=sum(k-23,k+1),prior48=sum(k-71,k-23),next6=sum(k+1,k+7);
       // max rolling 24h total that ended in the last 48h (for 48h advisory carry-over)
       let peak=0;for(let e=k-47;e<=k;e++)peak=Math.max(peak,sum(e-23,e+1));
       const r48=sum(k-47,k-23),r72=sum(k-71,k-47),mx=Math.max(0,...p.slice(Math.max(0,k-23),k+1));
-      return{name:WXPTS[i][0],lat:WXPTS[i][1],lon:WXPTS[i][2],now:p[k],past24,prior48,next6,peak,r48,r72,mx};
+      return{name:WXPTS[i][0],lat:WXPTS[i][1],lon:WXPTS[i][2],now:p[k],past24,prior48,next6,peak,r48,r72,mx,hourly:p,times:t,k};
     });
     const q=S.wx[0];
     $('wNow').textContent=q.now.toFixed(2);$('w24').textContent=q.past24.toFixed(2);$('w6').textContent=q.next6.toFixed(2);
@@ -572,7 +606,7 @@ function render(){
   const ai=S.engine==='ai'&&MODEL;
   $('bannerText').removeAttribute('data-i18n');
   $('bannerText').textContent=src+' · '+t((ai?'b_ai_':'b_')+lv,{r:c.R,y:c.Y});
-  updateCard();updateReportKv();checkProximity();
+  updateCard();updateReportKv();checkProximity();updatePinLine();drawTrend();
 }
 function popup(o){
   const s=o.s;
@@ -611,7 +645,7 @@ function setUser(lat,lon,src,acc,label){
   if(label){S.addr=label;lastGeo={lat,lon,t:Date.now()};$('rAddr').textContent=label}
   else if(!live||!lastGeo||(moved>100&&Date.now()-lastGeo.t>20000)){S.addr=null;lastGeo={lat,lon,t:Date.now()};reverseGeocode(lat,lon)}
   else S.addr=prevAddr;
-  updateCard();updateReportKv();checkProximity();updateStatus();
+  updateCard();updateReportKv();checkProximity();updateStatus();updatePinLine();drawTrend();
 }
 function checkProximity(){
   if(!S.user||S.user.src!=='live')return;
@@ -784,6 +818,7 @@ $('demoLoc').addEventListener('change',e=>{if(!e.target.value)return;const[a,b]=
 const BAKED_MODEL = {"version":2,"label":"enterococci > 104/100 mL","source":"Water Quality Portal (USGS/EPA): NYS Dept. of Health beach monitoring, Interstate Environmental Commission, National Park Service, USGS","mean":[0.5206,0.4888,0.5133,0.2619,0.7487,-2.2444],"std":[0.731,0.7187,0.72,0.374,0.4338,1.3177],"w":[0.6229,0.1163,-0.0554,0.0954,-0.059,1.6888],"b":-2.5776,"globalBase":-1.7178,"threshold":0.16,"metrics":{"ai":{"tp":243,"fp":154,"fn":41,"tn":485,"recall":0.8556338028169014,"far":0.3879093198992443,"acc":0.7887323943661971},"rule10":{"tp":144,"fp":168,"fn":140,"tn":471,"recall":0.5070422535211268,"far":0.5384615384615384,"acc":0.6663055254604551},"rule35":{"tp":79,"fp":107,"fn":205,"tn":532,"recall":0.27816901408450706,"far":0.5752688172043011,"acc":0.6619718309859155},"never":{"tp":0,"fp":0,"fn":284,"tn":639,"recall":0,"far":0,"acc":0.6923076923076923},"abl":{"stationOnly":{"recall":0.835,"far":0.465,"acc":0.726,"fn":47},"rainOnly":{"recall":1,"far":0.692,"acc":0.308,"fn":0},"byRain":[{"range":"No rain","n":7021,"unsafe":0.105},{"range":"0.01–0.1 in.","n":2706,"unsafe":0.159},{"range":"0.1–0.35 in.","n":2302,"unsafe":0.194},{"range":"0.35–1 in.","n":1577,"unsafe":0.301},{"range":"Over 1 in.","n":350,"unsafe":0.511}]},"nTrain":13033,"nTest":923,"baseRate":0.3076923076923077,"trainYears":"2012–2024","testYears":"2025–2026"},"nStations":269,"trainedAt":"2026-12-19T23:53:19.446Z","S":[[40.855,-73.921,-1.94],[40.825,-73.933,-1.25],[40.69,-73.703,-1.93],[40.757,-73.744,-2.1],[40.757,-73.745,0.17],[40.76,-73.758,-3],[40.762,-73.751,0.17],[40.764,-73.753,-1.02],[40.769,-73.756,-2.1],[40.778,-73.761,-2.1],[40.78,-73.768,-2.1],[40.782,-73.749,-2.1],[40.802,-73.929,-2.1],[40.802,-73.928,-2.25],[40.802,-73.927,-2.1],[40.822,-73.932,-0.1],[40.822,-73.933,-0.43],[40.822,-73.933,-1.09],[40.822,-73.934,-2.25],[40.824,-73.932,-1.93],[40.832,-73.934,-1.93],[40.834,-73.934,-1.66],[40.834,-73.933,-0.64],[40.834,-73.935,-0.64],[40.836,-73.933,-1.93],[40.836,-73.934,-1.93],[40.842,-73.93,0.17],[40.843,-73.93,-1.54],[40.843,-73.931,-0.64],[40.843,-73.877,0.47],[40.855,-73.921,-1.69],[40.856,-73.921,-0.96],[40.856,-73.922,-1.21],[40.878,-73.924,-2.1],[40.878,-73.924,-0.1],[40.879,-73.923,-1.09],[40.832,-73.935,-1.93],[40.814,-73.871,-0.64],[40.81,-73.868,-1.26],[40.872,-73.873,-0.81],[40.843,-73.876,0.31],[40.832,-73.883,-0.1],[40.818,-73.881,-0.64],[40.566,-73.868,-3.46],[40.548,-73.93,-2.92],[40.557,-73.899,-4.62],[40.629,-73.764,-2.86],[40.614,-73.774,-2.06],[40.586,-73.829,-2.69],[40.585,-73.829,-2.12],[40.654,-73.823,-2.25],[40.657,-73.825,0.88],[40.592,-73.879,-1.93],[40.592,-73.879,-2.74],[40.558,-73.933,-2.74],[40.558,-73.934,-1.93],[40.582,-73.862,-3],[40.64,-73.881,-2.44],[40.572,-73.872,-1.93],[40.628,-73.882,-2.02],[40.638,-73.877,-1.93],[40.574,-73.867,-1.23],[40.637,-73.878,-1.93],[40.643,-73.856,-1.21],[40.644,-73.846,-1.94],[40.644,-73.846,-1.93],[40.628,-73.883,-1.92],[40.606,-73.852,-2.93],[40.645,-73.82,-0.88],[40.638,-73.81,-2.38],[40.631,-73.798,-1.76],[40.62,-73.8,-1.93],[40.582,-73.938,-1.93],[40.583,-73.941,0.12],[40.59,-73.913,-2.25],[40.588,-73.916,-2.28],[40.605,-73.901,-2.5],[40.605,-73.899,-1.83],[40.623,-73.899,-2.1],[40.625,-73.901,-1.89],[40.639,-73.879,-1.93],[40.64,-73.881,-0.38],[40.647,-73.874,-2.25],[40.65,-73.876,-0.14],[40.655,-73.86,-2.25],[40.651,-73.855,-3.06],[40.649,-73.836,-2.1],[40.649,-73.837,-1.68],[40.653,-73.832,-1.93],[40.653,-73.831,-0.91],[40.653,-73.824,-0.88],[40.657,-73.825,1.1],[40.641,-73.747,-1.09],[40.641,-73.746,-1.49],[40.653,-73.723,0.24],[40.639,-73.732,-0.74],[40.632,-73.749,-0.78],[40.615,-73.764,-2.1],[40.614,-73.763,-1.46],[40.608,-73.772,-2.1],[40.601,-73.772,-1.66],[40.602,-73.775,-3],[40.599,-73.78,-2.69],[40.607,-73.77,-2.22],[40.599,-73.789,-2.1],[40.599,-73.79,-2.44],[40.595,-73.804,-2.38],[40.596,-73.805,-3.18],[40.592,-73.806,-1.41],[40.592,-73.806,-2.34],[40.597,-74.057,-2.34],[40.585,-73.743,-5.05],[40.583,-73.703,-4.06],[40.846,-73.791,-1.94],[40.846,-73.791,-2.08],[40.846,-73.791,-1.8],[40.832,-73.816,-1.57],[40.832,-73.816,-1.56],[40.832,-73.815,-1.37],[40.585,-73.73,-3.61],[40.573,-74.006,-2.75],[40.574,-74.007,-3],[40.573,-74.005,-2.69],[40.549,-73.924,-2.37],[40.543,-73.941,-2.28],[40.543,-73.941,-1.4],[40.574,-74.008,-2.68],[40.574,-74.008,-2.81],[40.574,-74.007,-3.05],[40.586,-73.734,-4.51],[40.584,-73.718,-4.3],[40.558,-73.931,-2.88],[40.558,-73.931,-2.78],[40.558,-73.931,-3],[40.813,-73.803,-2.54],[40.813,-73.803,-2.77],[40.813,-73.804,-2.66],[40.575,-73.844,-3.61],[40.567,-73.863,-3.61],[40.593,-73.755,-4.17],[40.589,-73.788,-2.81],[40.586,-73.806,-3.86],[40.583,-73.816,-3.75],[40.578,-73.836,-3.02],[40.594,-73.747,-3.25],[40.831,-73.815,-1.29],[40.832,-73.815,-1.04],[40.831,-73.815,-1.18],[40.585,-73.729,-4.42],[40.812,-73.805,-1.9],[40.812,-73.805,-2.18],[40.812,-73.805,-1.98],[40.8,-73.822,-2.11],[40.8,-73.822,-1.92],[40.801,-73.821,-2.14],[40.585,-73.731,-3.45],[40.575,-73.944,-2.4],[40.575,-73.942,-3.26],[40.575,-73.947,-2.51],[40.585,-73.727,-4.5],[40.837,-73.785,-2.33],[40.837,-73.785,-2.64],[40.838,-73.785,-2.48],[40.83,-73.814,-1.6],[40.83,-73.814,-1.36],[40.83,-73.814,-1.45],[40.584,-73.75,-3.34],[40.585,-73.729,-4.86],[40.586,-73.737,-4.4],[40.831,-73.815,-1.25],[40.831,-73.815,-1.14],[40.831,-73.815,-1.24],[40.586,-73.921,-1.74],[40.586,-73.921,-1.67],[40.586,-73.921,-1.93],[40.584,-73.72,-4.12],[40.585,-73.727,-3.35],[40.585,-73.724,-4.4],[40.585,-73.728,-4.48],[40.866,-73.792,-2.74],[40.867,-73.792,-3.22],[40.865,-73.793,-2.67],[40.829,-73.814,-1.7],[40.83,-73.814,-1.56],[40.829,-73.814,-1.58],[40.584,-73.713,-4.29],[40.584,-73.71,-4.25],[40.575,-73.961,-2.75],[40.574,-73.969,-2.91],[40.573,-73.977,-3.17],[40.571,-73.992,-2.86],[40.572,-74.002,-2.49],[40.573,-73.981,-3.04],[40.575,-73.961,-1.93],[40.574,-73.969,-1.93],[40.572,-74.002,-1.09],[40.573,-73.981,-1.93],[40.571,-73.992,-1.93],[40.574,-73.969,-1.93],[40.573,-73.981,-1.93],[40.838,-73.715,-1.9],[40.586,-73.738,-4.44],[40.584,-73.716,-4.21],[40.778,-73.755,-1.01],[40.778,-73.755,-1.03],[40.778,-73.755,-1.11],[40.576,-73.933,-2.03],[40.576,-73.933,-2.07],[40.576,-73.933,-2.14],[40.586,-73.741,-4.54],[40.584,-73.721,-4.25],[40.586,-73.74,-4.48],[40.585,-73.725,-4.36],[40.586,-73.734,-4.32],[40.585,-73.736,-4.4],[40.823,-74.034,0.4],[40.655,-74.018,-0.79],[40.655,-74.018,-0.27],[40.581,-73.998,0.5],[40.71,-73.99,-0.84],[40.676,-73.993,0.4],[40.712,-74.038,-1.16],[40.708,-73.978,-2.44],[40.685,-74.015,-2.44],[40.583,-74.002,-2.44],[40.757,-73.953,-2.44],[40.664,-74.011,-2.44],[40.708,-73.988,-2.44],[40.764,-74.002,-3.33],[40.791,-73.928,-0.04],[40.855,-73.921,-1.29],[40.763,-73.952,-2.44],[40.674,-73.996,0.11],[40.821,-73.965,-3.05],[40.711,-74.038,-0.67],[40.724,-74.025,-2.77],[40.721,-74.013,-3.31],[40.709,-73.989,-0.82],[40.71,-73.989,-0.84],[40.729,-74.011,-2.25],[40.752,-74.008,-1.26],[40.639,-74.038,-1.67],[40.626,-73.905,0.21],[40.655,-73.964,2.16],[40.55,-74.047,-3.5],[40.807,-74.057,1.44],[40.859,-74.032,1.24],[40.583,-73.953,-0.86],[40.604,-73.93,-1.54],[40.851,-74.029,0.33],[40.839,-74.02,0.29],[40.861,-73.746,-1.09],[40.604,-73.856,-1.09],[40.703,-74.02,-0.88],[40.818,-73.773,-0.88],[40.575,-74.042,-0.88],[40.852,-73.952,-3.97],[40.767,-74.011,-3.6],[40.724,-74.025,-3.14],[40.778,-73.755,-0.11],[40.78,-73.768,-0.11],[40.772,-73.763,0.65],[40.772,-73.754,0.19],[40.781,-73.748,-0.35],[40.784,-73.749,-0.04],[40.806,-73.761,0.14],[40.8,-73.749,1.47],[40.764,-73.753,0.71],[40.818,-73.757,-0.91]]};
 let MODEL=null;
 const UNSAFE=104; // enterococci per 100 mL
+const FEAT_TIP=['Total rain in the 24 hours before the sample. The biggest weather signal: sewers overflow during and just after storms.','Rain that fell 1 to 2 days earlier. Polluted water can linger after a storm.','Rain 2 to 3 days earlier. Its weight is near zero, meaning old rain barely matters.','The single wettest hour in the last day. Short, intense bursts overload sewers faster than slow drizzle.','Whether the sample was taken June to September, when the beach season and warm water change bacteria levels.','How often this exact sampling site was unsafe in the training years. Some creeks are polluted even in dry weather; open beaches rarely are.'];
 const FEAT=['Rain past 24 h','Rain 24–48 h before','Rain 48–72 h before','Heaviest hour','Summer (Jun–Sep)','Station history'];
 const lr=r=>Math.log1p(10*Math.max(0,r||0));
 const logit=p=>Math.log(p/(1-p));
@@ -819,26 +854,45 @@ function renderCard(m){
   const M=m.metrics,a=M.ai,r=M.rule10,r35=M.rule35;
   const row=(n,k,c='')=>`<tr class="${c}"><td>${n}</td><td>${pct(k.recall)}</td><td>${k.fn}</td><td>${pct(k.far)}</td><td>${pct(k.acc)}</td></tr>`;
   const maxW=Math.max(...m.w.map(Math.abs))||1;
+  const T=(txt)=>`<span class="tip" tabindex="0" role="button" aria-label="What does this mean?" data-tip="${esc(txt)}">i</span>`;
+  const TIPS={
+    catches:'Out of all test samples that were truly unsafe (lab-measured bacteria above 104 per 100 mL), the share this method warned about. Higher is safer.',
+    missed:'Unsafe samples this method called safe. The most dangerous mistake, because someone could swim in polluted water.',
+    falsealarm:'Of all the warnings this method gave, the share where the water turned out to be clean. Lower means fewer unnecessary warnings.',
+    acc:'Right answers out of all test samples, clean and unsafe together. It can look high even for a useless method, because most samples are clean.',
+    ai:'Our trained logistic regression model. It combines rain over the last 3 days, the heaviest hour, the season, and how often each site was unsafe before.',
+    r10:'A simple rule with no AI: warn whenever at least 0.10 inch of rain fell in the 24 hours before the sample. Used as a comparison.',
+    r35:'The same simple rule with a higher bar: warn only after at least 0.35 inch of rain in 24 hours (the app\'s old red threshold).',
+    never:'A do-nothing baseline that never warns. It shows why accuracy alone is misleading: it scores well while catching zero unsafe water.',
+    test:'Samples from the newest two years, hidden from the model while it trained. Like a test with new questions instead of the practice sheet.',
+    byrain:'All bacteria tests grouped by how much rain fell in the 24 hours before each one, with the share in each group that was unsafe.',
+    both:'The full model: knows the place (each site\'s past record) and the recent rain.',
+    place:'A model trained with only the site\'s past record and season, no rain at all.',
+    rain:'A model trained with only rain and season, no information about the place.',
+    learned:'Each input\'s weight: how strongly it pushes the predicted risk up (red) or down (green). Inputs are put on the same scale first so the bars can be compared.',
+    thr:'The model gives a probability. It warns (yellow) at 16% or more and calls the water likely unsafe (red) at 50% or more. 16% was picked on training data only, to catch more unsafe water.'};
   $('modelCard').innerHTML=`<h3>Model card</h3>
-  <p class="headline">On ${M.nTest.toLocaleString()} test samples it never saw, the AI caught ${pct(a.recall)} of unsafe-water samples. The simple rule caught ${pct(r.recall)}.</p>
+  <div class="pinline" id="pinLine"></div>
+  <p class="headline">On ${M.nTest.toLocaleString()} test samples it never saw${T(TIPS.test)}, the AI caught ${pct(a.recall)} of unsafe-water samples. The simple rule caught ${pct(r.recall)}.</p>
   <p>The trade-off: ${pct(a.far)} of the AI's warnings were false alarms, compared with ${pct(r.far)} for the rule.</p>
-  <table class="mt"><thead><tr><th>Method</th><th>Catches unsafe</th><th>Missed warnings</th><th>False alarms</th><th>Accuracy</th></tr></thead><tbody>
-  ${row('AI model',a,'ai')}${row('Rule: rain ≥ 0.10 in.',r)}${row('Rule: rain ≥ 0.35 in.',r35)}${row('Always say "safe"',M.never)}
+  <table class="mt"><thead><tr><th>Method</th><th>Catches unsafe${T(TIPS.catches)}</th><th>Missed warnings${T(TIPS.missed)}</th><th>False alarms${T(TIPS.falsealarm)}</th><th>Accuracy${T(TIPS.acc)}</th></tr></thead><tbody>
+  ${row('AI model'+T(TIPS.ai),a,'ai')}${row('Rule: rain ≥ 0.10 in.'+T(TIPS.r10),r)}${row('Rule: rain ≥ 0.35 in.'+T(TIPS.r35),r35)}${row('Always say "safe"'+T(TIPS.never),M.never)}
   </tbody></table>
   <p class="small">"Missed warnings" are unsafe samples the method called safe: the most dangerous mistake. "False alarms" is the share of warnings where the water was actually fine. ${pct(M.baseRate)} of test samples were unsafe, which is why "always safe" still looks accurate.</p>
-  ${M.abl?`<h3 style="font-size:16px;margin-top:14px">Rain raises the risk</h3>
+  ${M.abl?`<h3 style="font-size:16px;margin-top:14px">Rain raises the risk${T(TIPS.byrain)}</h3>
   <p class="small">Share of all ${M.abl.byRain.reduce((a,b)=>a+b.n,0).toLocaleString()} tests that were unsafe, by rain in the 24 hours before.</p>
   <div class="wt">${M.abl.byRain.map(r=>`<div><span>${r.range}</span><i style="width:${r.unsafe/0.6*100}%;background:var(--r)"></i><b>${pct(r.unsafe)}</b></div>`).join('')}</div>
   <h3 style="font-size:16px;margin-top:14px">Where vs. when</h3>
-  <table class="mt"><thead><tr><th>Model knows</th><th>Catches unsafe</th><th>Missed warnings</th><th>False alarms</th><th>Accuracy</th></tr></thead><tbody>
-  <tr class="ai"><td>Place + rain (our model)</td><td>${pct(a.recall)}</td><td>${a.fn}</td><td>${pct(a.far)}</td><td>${pct(a.acc)}</td></tr>
-  <tr><td>Place only</td><td>${pct(M.abl.stationOnly.recall)}</td><td>${M.abl.stationOnly.fn}</td><td>${pct(M.abl.stationOnly.far)}</td><td>${pct(M.abl.stationOnly.acc)}</td></tr>
-  <tr><td>Rain only</td><td>${pct(M.abl.rainOnly.recall)}</td><td>${M.abl.rainOnly.fn}</td><td>${pct(M.abl.rainOnly.far)}</td><td>${pct(M.abl.rainOnly.acc)}</td></tr></tbody></table>
+  <table class="mt"><thead><tr><th>Model knows</th><th>Catches unsafe${T(TIPS.catches)}</th><th>Missed warnings${T(TIPS.missed)}</th><th>False alarms${T(TIPS.falsealarm)}</th><th>Accuracy${T(TIPS.acc)}</th></tr></thead><tbody>
+  <tr class="ai"><td>Place + rain (our model)${T(TIPS.both)}</td><td>${pct(a.recall)}</td><td>${a.fn}</td><td>${pct(a.far)}</td><td>${pct(a.acc)}</td></tr>
+  <tr><td>Place only${T(TIPS.place)}</td><td>${pct(M.abl.stationOnly.recall)}</td><td>${M.abl.stationOnly.fn}</td><td>${pct(M.abl.stationOnly.far)}</td><td>${pct(M.abl.stationOnly.acc)}</td></tr>
+  <tr><td>Rain only${T(TIPS.rain)}</td><td>${pct(M.abl.rainOnly.recall)}</td><td>${M.abl.rainOnly.fn}</td><td>${pct(M.abl.rainOnly.far)}</td><td>${pct(M.abl.rainOnly.acc)}</td></tr></tbody></table>
   <p class="small">Most of the skill comes from knowing which places are usually polluted. Rain on top of that cuts missed warnings and false alarms. Rain alone can't tell clean beaches from dirty creeks, so it ends up warning almost every time.</p>`:''}
-  <h3 style="font-size:16px;margin-top:14px">What the model learned</h3>
-  <div class="wt">${m.w.map((w,j)=>`<div><span>${FEAT[j]}</span><i style="width:${Math.abs(w)/maxW*100}%;background:${w>0?'var(--r)':'var(--g)'}"></i><b>${w>0?'+':''}${w.toFixed(2)}</b></div>`).join('')}</div>
+  <h3 style="font-size:16px;margin-top:14px">What the model learned${T(TIPS.learned)}</h3>
+  <div class="wt">${m.w.map((w,j)=>`<div><span>${FEAT[j]}${T(FEAT_TIP[j])}</span><i style="width:${Math.abs(w)/maxW*100}%;background:${w>0?'var(--r)':'var(--g)'}"></i><b>${w>0?'+':''}${w.toFixed(2)}</b></div>`).join('')}</div>
   <p class="small muted">Red bars raise the risk, green bars lower it (weights on standardized features).</p>
-  <p class="small muted">Data: ${M.nTrain.toLocaleString()} training samples (${M.trainYears}), ${M.nTest.toLocaleString()} test samples (${M.testYears}), ${m.nStations||m.stations.length} stations. Source: ${esc(m.source||'')}. Alert threshold ${pct(m.threshold)} probability, chosen on training data only to favor catching unsafe water. Trained ${new Date(m.trainedAt).toLocaleString()}.<br>Limits: beach and harbor samples are taken on a schedule, not at every outfall during every storm, so the model predicts general bacteria risk nearby, not a specific overflow.</p>`;
+  <p class="small muted">Data: ${M.nTrain.toLocaleString()} training samples (${M.trainYears}), ${M.nTest.toLocaleString()} test samples (${M.testYears}), ${m.nStations||m.stations.length} stations. Source: ${esc(m.source||'')}. Alert threshold ${pct(m.threshold)} probability${T(TIPS.thr)}, chosen on training data only to favor catching unsafe water. Trained ${new Date(m.trainedAt).toLocaleString()}.<br>Limits: beach and harbor samples are taken on a schedule, not at every outfall during every storm, so the model predicts general bacteria risk nearby, not a specific overflow.</p>`;
+  updatePinLine();
 }
 const setProg=(f,msg)=>{$('labBar').style.width=Math.round(f*100)+'%';$('labLog').textContent=msg};
 /* --- TRAINING CORE (no page dependencies, so it can also run on its own) --- */
@@ -1002,6 +1056,132 @@ async function autoLocation(){
   updateStatus();
 }
 $('locOn').addEventListener('click',()=>{if(!window.isSecureContext){locHelp('insecure');document.getElementById('safety').scrollIntoView({behavior:'smooth'});return}startLive()});
+
+/* ---------- Info bubbles (hover, focus or tap) ---------- */
+{
+  const box=document.createElement('div');box.id='tipBox';box.setAttribute('role','tooltip');box.hidden=true;document.body.appendChild(box);
+  let cur=null,hideT=null;
+  const place=el=>{const r=el.getBoundingClientRect(),bw=box.offsetWidth,bh=box.offsetHeight,vw=innerWidth;
+    let x=r.left+r.width/2-bw/2;x=Math.max(8,Math.min(vw-bw-8,x));let y=r.top-bh-8;if(y<8)y=r.bottom+8;box.style.left=x+'px';box.style.top=y+'px'};
+  const show=el=>{clearTimeout(hideT);if(cur&&cur!==el)cur.setAttribute('aria-expanded','false');cur=el;box.textContent=el.dataset.tip;box.hidden=false;el.setAttribute('aria-expanded','true');place(el)};
+  const hide=()=>{clearTimeout(hideT);hideT=setTimeout(()=>{box.hidden=true;if(cur)cur.setAttribute('aria-expanded','false');cur=null},120)};
+  document.addEventListener('mouseover',e=>{const el=e.target.closest('.tip');if(el)show(el);else if(e.target.closest('#tipBox'))clearTimeout(hideT)});
+  document.addEventListener('mouseout',e=>{if(e.target.closest('.tip,#tipBox'))hide()});
+  document.addEventListener('focusin',e=>{const el=e.target.closest('.tip');if(el)show(el)});
+  document.addEventListener('focusout',e=>{if(e.target.closest('.tip'))hide()});
+  document.addEventListener('click',e=>{const el=e.target.closest('.tip');if(el){e.preventDefault();if(cur===el&&!box.hidden)hide();else show(el)}else if(!e.target.closest('#tipBox')&&cur)hide()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)hide()});
+  addEventListener('scroll',()=>{if(cur&&!box.hidden)place(cur)},{passive:true});
+}
+/* ---------- Model card: prediction at the pin ---------- */
+const DEFAULT_PIN=[40.7598,-73.8448];
+function pinOutfall(){if(!S.outfalls.length)return null;const ll=S.user?[S.user.lat,S.user.lon]:DEFAULT_PIN;return nearest(ll[0],ll[1])}
+function updatePinLine(){
+  const el=$('pinLine');if(!el||!MODEL)return;const n=pinOutfall();
+  if(!n){el.textContent='Set your location to see the model’s prediction for your spot.';return}
+  const s=scoreAI(n.o),who=S.user?'At your pin':'Example (no pin set yet: Flushing Meadows)';
+  el.innerHTML=`<b>${esc(who)}:</b> nearest outfall ${esc(n.o.id)} on ${esc(n.o.water)}. Right now the model gives a <b>${Math.round(s.p*100)}%</b> chance the water is unsafe (${esc(t(lblKey(s),{},'en'))}${S.mode==='sim'?', using simulated rain':''}). The tables below don't change with the pin: they are the model's overall test results.`;
+}
+/* ---------- Trend chart: rain + predicted risk, switchable time span ---------- */
+const TR={
+  d:{h:24,fc:24,daily:false,lbl:'past day and next 24 hours'},
+  w:{h:168,fc:24,daily:false,lbl:'past week and next 24 hours'},
+  m:{h:720,fc:0,daily:true,lbl:'past month, by day'},
+  s:{h:4380,fc:0,daily:true,lbl:'past 6 months, by day'},
+  y:{h:8760,fc:0,daily:true,lbl:'past year, by day'}};
+let trRange='d',trAnim=false;const ARCH={};
+function loadArchive(w){
+  if(ARCH[w.name])return;ARCH[w.name]={status:'loading'};
+  const pad=n=>String(n).padStart(2,'0'),f=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const d0=new Date();d0.setDate(d0.getDate()-369);const d1=new Date();d1.setDate(d1.getDate()-1);
+  fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${w.lat}&longitude=${w.lon}&start_date=${f(d0)}&end_date=${f(d1)}&hourly=precipitation&precipitation_unit=inch&timezone=America%2FNew_York`)
+  .then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+    const T=d.hourly.time.slice(),P=d.hourly.precipitation.slice(),idx=new Map(T.map((t,i)=>[t,i]));
+    // the archive runs a few days behind: fill the gap (and the forecast) from the live forecast data
+    w.times.forEach((t,i)=>{const j=idx.get(t);if(j==null){idx.set(t,T.length);T.push(t);P.push(w.hourly[i])}else if(P[j]==null)P[j]=w.hourly[i]});
+    ARCH[w.name]={status:'ok',p:P.map(v=>v||0),T,k:T.indexOf(w.times[w.k])};drawTrend();
+  }).catch(()=>{ARCH[w.name]={status:'err'};drawTrend()});
+}
+function trendData(){
+  if(!MODEL||!S.wx||!S.wx[0]||!S.wx[0].hourly)return{msg:S.wxSrc==='nws'?'The trend chart needs Open-Meteo hourly data, which is unavailable right now.':'Waiting for live hourly rainfall…'};
+  const n=pinOutfall();if(!n)return{msg:'Waiting for outfall data…'};
+  const o=n.o,w=wxFor(o),R=TR[trRange];let p=w.hourly,T=w.times,k=w.k;
+  if(R.daily){const A=ARCH[w.name];
+    if(!A||A.status==='loading'){loadArchive(w);return{o,msg:'Loading past rainfall…'}}
+    if(A.status==='err')return{o,msg:'Past rainfall (Open-Meteo archive) is unavailable right now. Day and Week still work.'};
+    ({p,T,k}=A);if(k<0)return{o,msg:'Past rainfall is unavailable right now.'}}
+  const c=new Float64Array(p.length+1);for(let i=0;i<p.length;i++)c[i+1]=c[i]+p[i];
+  const sum=(a,b)=>{a=Math.max(0,a);b=Math.min(p.length,b);return b>a?c[b]-c[a]:0};const base=stationBase(o);let rows=[];
+  for(let h=Math.max(71,k-R.h+1);h<=Math.min(p.length-1,k+R.fc);h++){
+    const r24=sum(h-23,h+1);let mx=0;for(let j=h-23;j<=h;j++)if(p[j]>mx)mx=p[j];const m=+T[h].slice(5,7);
+    const pr=predict(MODEL,featVec(r24+p[h],sum(h-47,h-23),sum(h-71,h-47),mx,m>=6&&m<=9,base));
+    rows.push({t:T[h],rain:p[h],risk:pr,fc:h>k,now:h===k});
+  }
+  if(R.daily){const g=new Map();for(const r of rows){const d=r.t.slice(0,10);const x=g.get(d);if(x){x.rain+=r.rain;x.risk=Math.max(x.risk,r.risk)}else g.set(d,{t:d+'T00:00',rain:r.rain,risk:r.risk,fc:false,now:false})}rows=[...g.values()]}
+  return rows.length?{o,rows,daily:R.daily}:{o,msg:'No data for this time span.'};
+}
+function fmtHr(s){return new Date(s).toLocaleString('en-US',{weekday:'short',hour:'numeric'})}
+function fmtDay(s){return new Date(s).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+function drawTrend(){
+  const sub=$('trendSub'),svgR=$('trendRisk'),svgP=$('trendRain'),note=$('trendNote');if(!sub)return;
+  const D=trendData(),anim=trAnim;trAnim=false;
+  const where=D.o?`Outfall ${D.o.id} on ${D.o.water}${S.user?', nearest your pin':' (example: set your location to see yours)'} · `:'';
+  if(!D.rows){svgR.innerHTML='';svgP.innerHTML='';sub.textContent=where+D.msg;return}
+  sub.textContent=where+TR[trRange].lbl;
+  const dl=D.daily;
+  note.textContent=(dl?'Each point is one day: the highest hourly risk and the total rain that day. ':'Shaded area: forecast. ')+'Dashed lines: the AI warns above 16% and calls water likely unsafe above 50%. Rain is from Open-Meteo; there is no public record of individual overflows to plot.';
+  const R=D.rows,N=R.length,W=svgR.clientWidth||600,L=44,Rm=10,iw=W-L-Rm,x=i=>L+(i+.5)*iw/N,narrow=iw<460;
+  const bw=N>90?Math.max(1,iw/N*.75):Math.max(1,iw/N-2);
+  const nowI=R.findIndex(r=>r.now),fcX=nowI>=0?L+(nowI+1)*iw/N:W-Rm;
+  const tick=r=>{const d=new Date(r.t),hr=d.getHours();
+    if(trRange==='d')return hr%6===0?(hr===0?d.toLocaleString('en-US',{weekday:'short'}):d.toLocaleString('en-US',{hour:'numeric'})):null;
+    if(trRange==='w')return hr===0?d.toLocaleString('en-US',{weekday:iw<300?'narrow':'short'}):null;
+    if(trRange==='m')return d.getDay()===0?d.toLocaleString('en-US',{month:'short',day:'numeric'}):null;
+    if(d.getDate()!==1)return null;if(trRange==='y'&&narrow&&d.getMonth()%2)return null;return d.toLocaleString('en-US',{month:'short'})};
+  const ticks=R.map((r,i)=>({i,s:tick(r)})).filter(o=>o.s);
+  const A=anim?' class="trdraw"':'',B=anim?' class="trgrow"':'';
+  // risk chart
+  const H1=150,t1=8,b1=H1-22,y1=v=>b1-(b1-t1)*v;
+  const pts=R.map((r,i)=>`${x(i).toFixed(1)},${y1(r.risk).toFixed(1)}`).join(' ');
+  svgR.setAttribute('viewBox',`0 0 ${W} ${H1}`);
+  svgR.innerHTML=`${nowI>=0&&fcX<W-Rm?`<rect x="${fcX}" y="${t1}" width="${W-Rm-fcX}" height="${b1-t1}" fill="var(--sea2)"/>`:''}
+   ${[0,.25,.5,.75,1].map(v=>`<line x1="${L}" x2="${W-Rm}" y1="${y1(v)}" y2="${y1(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y1(v)+4}" text-anchor="end">${v*100}%</text>`).join('')}
+   <line x1="${L}" x2="${W-Rm}" y1="${y1(MODEL.threshold)}" y2="${y1(MODEL.threshold)}" stroke="var(--y)" stroke-width="1.5" stroke-dasharray="5 4"/>
+   <line x1="${L}" x2="${W-Rm}" y1="${y1(.5)}" y2="${y1(.5)}" stroke="var(--r)" stroke-width="1.5" stroke-dasharray="5 4"/>
+   <polyline${A} pathLength="1" points="${pts}" fill="none" stroke="var(--trline)" stroke-width="${N>200?1.5:2}" stroke-linejoin="round"/>
+   ${nowI>=0&&fcX<W-Rm?`<line x1="${x(nowI)}" x2="${x(nowI)}" y1="${t1}" y2="${b1}" stroke="var(--ink)"/><text x="${x(nowI)+4}" y="${t1+11}" style="fill:var(--ink);font-weight:700">now</text>`:''}
+   <text x="${L}" y="${H1-4}" style="fill:var(--ink);font-weight:600">${dl?'Highest chance the water is unsafe each day':'Chance the water is unsafe'}</text>
+   <line id="trX1" x1="0" x2="0" y1="${t1}" y2="${b1}" stroke="var(--ink)" stroke-opacity=".35" visibility="hidden"/><circle id="trDot" r="4.5" fill="var(--trline)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
+  // rain chart
+  const H2=118,t2=6,b2=H2-38,maxR=Math.max(.1,...R.map(r=>r.rain)),y2=v=>b2-(b2-t2)*v/maxR;
+  svgP.setAttribute('viewBox',`0 0 ${W} ${H2}`);
+  svgP.innerHTML=`${nowI>=0&&fcX<W-Rm?`<rect x="${fcX}" y="${t2}" width="${W-Rm-fcX}" height="${b2-t2}" fill="var(--sea2)"/>`:''}
+   <line x1="${L}" x2="${W-Rm}" y1="${b2}" y2="${b2}" stroke="var(--line)"/><text x="${L-6}" y="${y2(maxR)+4}" text-anchor="end">${maxR.toFixed(2)}"</text><text x="${L-6}" y="${b2+4}" text-anchor="end">0</text>
+   <g${B}>${R.map((r,i)=>r.rain>0.0005?`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${y2(r.rain).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.5,b2-y2(r.rain)).toFixed(1)}" rx="${bw>3?1.5:0}" fill="#3b8fc4" opacity="${r.fc?.55:1}"/>`:'').join('')}</g>
+   ${nowI>=0&&fcX<W-Rm?`<line x1="${x(nowI)}" x2="${x(nowI)}" y1="${t2}" y2="${b2}" stroke="var(--ink)"/>`:''}
+   ${ticks.map(({i,s})=>`<text x="${x(i)}" y="${b2+15}" text-anchor="middle">${esc(s)}</text>`).join('')}
+   <text x="${L}" y="${H2-4}" style="fill:var(--ink);font-weight:600">${dl?'Rain per day (inches)':'Rain per hour (inches)'}</text>
+   <line id="trX2" x1="0" x2="0" y1="${t2}" y2="${b2}" stroke="var(--ink)" stroke-opacity=".35" visibility="hidden"/>`;
+  // hover / touch crosshair across both charts
+  const tip=$('trendTip'),box=$('trend');
+  const move=e=>{const svg=e.currentTarget,rc=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-rc.left,sx=cx*W/rc.width;
+    const i=Math.max(0,Math.min(N-1,Math.floor((sx-L)/(iw/N))));const r=R[i],X=x(i);
+    for(const id of['trX1','trX2']){const l=$(id);l.setAttribute('x1',X);l.setAttribute('x2',X);l.setAttribute('visibility','visible')}
+    const d=$('trDot');d.setAttribute('cx',X);d.setAttribute('cy',y1(r.risk));d.setAttribute('visibility','visible');
+    tip.textContent=dl?`${fmtDay(r.t)} · rain ${r.rain.toFixed(2)} in. · highest risk ${Math.round(r.risk*100)}%`:`${fmtHr(r.t)}${r.fc?' (forecast)':''} · rain ${r.rain.toFixed(2)} in. · ${Math.round(r.risk*100)}% chance unsafe`;tip.hidden=false;
+    const br=box.getBoundingClientRect(),rr=svgR.getBoundingClientRect();let tx=rc.left-br.left+X*rc.width/W+10;const tw=tip.offsetWidth;if(tx+tw>br.width-8)tx-=tw+20;tip.style.left=Math.max(4,tx)+'px';tip.style.top=(rr.top-br.top+2)+'px'};
+  const leave=()=>{tip.hidden=true;for(const id of['trX1','trX2','trDot'])$(id)?.setAttribute('visibility','hidden')};
+  for(const svg of[svgR,svgP]){svg.onmousemove=move;svg.ontouchmove=move;svg.ontouchstart=move;svg.onmouseleave=leave;svg.ontouchend=leave}
+}
+{
+  const seg=$('trSeg'),btns=[...seg.querySelectorAll('button')],pill=seg.querySelector('.pill');
+  const sel=b=>{btns.forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));pill.style.transform=`translateX(${btns.indexOf(b)*100}%)`;
+    if(trRange===b.dataset.r)return;trRange=b.dataset.r;trAnim=true;drawTrend()};
+  btns.forEach(b=>b.addEventListener('click',()=>sel(b)));
+  seg.addEventListener('keydown',e=>{const i=btns.indexOf(document.activeElement);if(i<0)return;let j=null;
+    if(e.key==='ArrowRight')j=(i+1)%btns.length;else if(e.key==='ArrowLeft')j=(i+btns.length-1)%btns.length;if(j==null)return;e.preventDefault();btns[j].focus();sel(btns[j])});
+}
+{const trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('trend'))}
 
 /* ---------- Boot ---------- */
 (async()=>{
