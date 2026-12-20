@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OverflowWatch Queens</title>
-<meta name="description" content="Real-time sewer overflow (CSO) risk map for Queens and NYC. Live rainfall, a predictive risk engine, a Check My Safety GPS locator and a 311 report builder. Free public data, no API keys.">
+<title>OverflowWatch NYC</title>
+<meta name="description" content="Real-time sewer overflow (CSO) risk map for New York City. Live rainfall, a predictive risk engine, a Check My Safety GPS locator and a 311 report builder. Free public data, no API keys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -65,7 +65,7 @@ button.mini{min-height:36px;padding:4px 12px;font-size:14px}
   <div class="wrap">
     <div class="brand">
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M20 7c5 7 9 11.5 9 16a9 9 0 0 1-18 0c0-4.5 4-9 9-16z" fill="#0f4c5c"/><path d="M8 30c3 0 3-2 6-2s3 2 6 2 3-2 6-2 3 2 6 2" stroke="#4fb3c8" stroke-width="2.5" fill="none"/></svg>
-      <div><h1>OverflowWatch Queens</h1><p data-i18n="tagline">Sewer overflow risk for NYC waterways, updated live</p></div>
+      <div><h1>OverflowWatch NYC</h1><p data-i18n="tagline">Sewer overflow risk for NYC waterways, updated live</p></div>
     </div>
     <nav aria-label="Sections"><a href="#map-section" data-i18n="nav_map">Map</a><a href="#safety" data-i18n="nav_safety">My safety</a><a href="#report" data-i18n="nav_report">Report</a><a href="#lab" data-i18n="nav_ai">AI model</a><a href="#model" data-i18n="nav_how">How it works</a></nav>
     <label class="lang"><span class="sr" data-i18n="lang_label">Language</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20" fill="none" stroke="currentColor" stroke-width="2"/></svg><select id="langSel" aria-label="Language"></select></label>
@@ -762,7 +762,7 @@ s.p!=null?`Predicted risk (AI model): ${lblEN(s)}, ${Math.round(s.p*100)}% chanc
 '',
 'Requested action: Please inspect the outfall/sewer at this location and post a',
 'waterway advisory if a discharge is confirmed.',
-'Generated with OverflowWatch Queens (free public data: NY Open Data, Open-Meteo, OSM).'].join('\n');
+'Generated with OverflowWatch NYC (free public data: NY Open Data, Open-Meteo, OSM).'].join('\n');
 }
 $('genBtn').addEventListener('click',()=>{const p=buildPacket();if(!p)return;S.packet=p;$('pkt').textContent=p;$('copyBtn').disabled=false;$('dlBtn').disabled=false;toast(t('t_ready'))});
 $('copyBtn').addEventListener('click',async()=>{
